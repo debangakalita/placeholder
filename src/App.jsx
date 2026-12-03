@@ -43,9 +43,34 @@ export default function App() {
   const [drag, setDrag] = useState(null) // px the finger has moved, while dragging
   const touch = useRef(null)
 
-  const swipeOn = step === null
+  // Adding a photo to a Pin only place: Places closes onto the camera, which names the place.
+  const [adding, setAdding] = useState(null) // { id, title } while adding
+  const [focus, setFocus] = useState(null) // { id } tells Places which place to show afterwards
+
+  const swipeOn = step === null && !adding
+
+  const startAdding = (place) => {
+    haptic('medium')
+    setAdding({ id: place.id, title: place.title || 'Pinned spot' })
+    setPlacesOpen(false)
+  }
+
+  const cancelAdding = () => {
+    setAdding(null)
+    setPlacesOpen(true)
+  }
+
+  // The photo joins the place as it is: same location, title, note and groups.
+  const attachPhoto = async (photo) => {
+    const id = adding.id
+    await update(id, { kind: 'photo', photo, photoPath: null })
+    setAdding(null)
+    setFocus({ id })
+    setPlacesOpen(true)
+  }
 
   const onPhoto = (photo) => {
+    if (adding) { attachPhoto(photo); return }
     setShot({ photo, coords: location.coords }) // lock the location at the moment of the shot
     setStep('preview')
   }
@@ -124,6 +149,8 @@ export default function App() {
           onOpenPlaces={() => setPlacesOpen(true)}
           onPhoto={onPhoto}
           onPin={onPin}
+          adding={adding}
+          onCancelAdd={cancelAdding}
         />
       </div>
 
@@ -145,6 +172,8 @@ export default function App() {
           onClose={() => setPlacesOpen(false)}
           onUpdate={update}
           onRemove={remove}
+          onAddPhoto={startAdding}
+          focus={focus}
         />
       </div>
 

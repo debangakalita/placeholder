@@ -7,7 +7,7 @@ import { useGallery } from '../hooks/useGallery.js'
 import { haptic } from '../lib/haptics.js'
 import { areaText, mapsLink, shortDate, titleText } from '../lib/format.js'
 import { groupNames, placesLabel } from '../lib/groups.js'
-import { PinIcon } from '../components/Icons.jsx'
+import { CameraIcon, PinIcon } from '../components/Icons.jsx'
 import GoogleButton from '../components/GoogleButton.jsx'
 import GroupPicker from '../components/GroupPicker.jsx'
 import { GOOGLE_CLIENT_ID } from '../config.js'
@@ -48,9 +48,36 @@ const BackIcon = () => (
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
 )
 
+// A Pin only place has no photo yet: its dashed card asks for one.
+// Without handlers (the cards beside the current one) it is just the picture of that.
+function PinCard({ onAdd, onDetails }) {
+  const Btn = onAdd ? 'button' : 'span'
+  return (
+    <div className="card-pin">
+      <Btn {...(onAdd ? { type: 'button', onClick: onAdd, 'aria-label': 'Add a photo' } : {})} className="card-pin__add">
+        <CameraIcon size={32} color="#FFFFFF" />
+      </Btn>
+      <div className="card-pin__text">
+        <p className="card-pin__title">Add a photo</p>
+        <p className="card-pin__hint">Take one now or pick one from your phone</p>
+      </div>
+      {onDetails ? (
+        <button type="button" className="card-pin__details" onClick={onDetails}>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+            strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 12a8 8 0 1 0 2.5-5.8" /><path d="M4 4v5h5" />
+          </svg>
+          Edit details
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
 export default function PlacesScreen({
   places: allPlaces, groups, active, coords, account,
   onClose, onUpdate, onRemove, onCreateGroup, onRenameGroup, onRemoveGroup,
+  onAddPhoto, focus,
 }) {
   const urls = usePhotoUrls(allPlaces)
   const [sel, setSel] = useState(0)
@@ -93,6 +120,19 @@ export default function PlacesScreen({
   // A newly saved place shows first, in All places.
   const newestId = allPlaces[0]?.id
   useEffect(() => { setGroupId(null); gallery.jump(0); setSel(0); setFlipped(false) }, [newestId])
+
+  // Just added a photo to a Pin only place: show that place, with a short "Photo added".
+  const [notice, setNotice] = useState(null) // place id showing the notice
+  useEffect(() => {
+    if (!focus) return
+    const i = allPlaces.findIndex((p) => p.id === focus.id)
+    if (i < 0) return
+    setGroupId(null); setFlipped(false); setMenu(null)
+    setSel(i); gallery.jump(i)
+    setNotice(focus.id)
+    const t = setTimeout(() => setNotice(null), 2200)
+    return () => clearTimeout(t)
+  }, [focus]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // A group deleted (here or on another phone) drops you back to All places.
   useEffect(() => { if (groupId && !group) { setGroupId(null); setSel(0) } }, [groupId, group])
@@ -365,7 +405,7 @@ export default function PlacesScreen({
               <div key={p.id} ref={gallery.slideRef(index + k)} className="deck__slide" aria-hidden="true">
                 {urls[p.id] && p.kind !== 'pin'
                   ? <div className="card-photo" style={{ backgroundImage: `url(${urls[p.id]})` }} />
-                  : <div className="card-pin"><PinIcon size={30} color="#FFFFFF" withDot />Pinned spot, tap to add details</div>}
+                  : <PinCard />}
               </div>
             )
           })}
@@ -374,10 +414,10 @@ export default function PlacesScreen({
               <div className={`card3d__inner${flipped ? ' is-flipped' : ''}`}>
                 <div className="card3d__face" inert={flipped ? true : undefined}>
                   {isPin ? (
-                    <button type="button" className="card-pin" onClick={onCardClick}>
-                      <PinIcon size={30} color="#FFFFFF" withDot />
-                      Pinned spot, tap to add details
-                    </button>
+                    <PinCard
+                      onAdd={() => { if (!gallery.takeClickBlock()) onAddPhoto?.(place) }}
+                      onDetails={onCardClick}
+                    />
                   ) : (
                     <button
                       key={place.id}
@@ -387,6 +427,9 @@ export default function PlacesScreen({
                       onClick={onCardClick}
                       aria-label={`Show details for ${titleText(place)}`}
                     />
+                  )}
+                  {notice === place.id && !isPin && (
+                    <p className="card-notice" role="status"><span className="dot" aria-hidden="true" />Photo added</p>
                   )}
                 </div>
 

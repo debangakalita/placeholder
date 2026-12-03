@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useCamera } from '../hooks/useCamera.js'
-import { PinIcon } from '../components/Icons.jsx'
+import { PhotosIcon, PinIcon } from '../components/Icons.jsx'
+import { photoFromFile } from '../lib/image.js'
 import { haptic } from '../lib/haptics.js'
 import Logo from '../components/Logo.jsx'
 
@@ -26,7 +27,9 @@ function locationLine(location) {
   return 'Still finding your location'
 }
 
-export default function CameraScreen({ location, onOpenPlaces, placesCount = 0, onPhoto, onPin }) {
+// adding: { title } while a photo is being added to a Pin only place (Places → card → Add a photo).
+// Then the top bar names the place, and Pin only becomes a button that picks a photo from the phone.
+export default function CameraScreen({ location, onOpenPlaces, placesCount = 0, onPhoto, onPin, adding, onCancelAdd }) {
   const { videoRef, status, retry, capture } = useCamera()
   const [toast, setToast] = useState(null)
   const [flash, setFlash] = useState(false)
@@ -59,17 +62,43 @@ export default function CameraScreen({ location, onOpenPlaces, placesCount = 0, 
     if (photo) onPhoto(photo)
   }
 
+  const onFile = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = '' // so picking the same photo again still counts
+    if (!file) return
+    haptic('strong')
+    try {
+      const photo = await photoFromFile(file)
+      if (photo) onPhoto(photo)
+    } catch {
+      showToast({ title: 'Could not open that photo', body: 'Try another one' })
+    }
+  }
+
   const message = CAMERA_MESSAGES[status]
 
   return (
     <main className="cam">
-      <header className="cam__top">
-        <h1 className="wordmark"><Logo height={21} /></h1>
-        <button type="button" className="pill" onClick={onOpenPlaces}
-          aria-label={`Open places, ${placesCount} saved`}>
-          <span className="dot" aria-hidden="true" />{placesCount} {placesCount === 1 ? 'place' : 'places'}
-        </button>
-      </header>
+      {adding ? (
+        <header className="cam__top">
+          <h1 className="cam__adding">
+            <span className="cam__adding-label">Adding a photo to</span>
+            <span className="cam__adding-title">{adding.title}</span>
+          </h1>
+          <button type="button" className="icon-round" onClick={onCancelAdd} aria-label="Cancel adding a photo">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="2"
+              strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </header>
+      ) : (
+        <header className="cam__top">
+          <h1 className="wordmark"><Logo height={21} /></h1>
+          <button type="button" className="pill" onClick={onOpenPlaces}
+            aria-label={`Open places, ${placesCount} saved`}>
+            <span className="dot" aria-hidden="true" />{placesCount} {placesCount === 1 ? 'place' : 'places'}
+          </button>
+        </header>
+      )}
 
       <div className={`viewfinder${message ? ' viewfinder--empty' : ''}`}>
         <video
@@ -92,6 +121,12 @@ export default function CameraScreen({ location, onOpenPlaces, placesCount = 0, 
 
         {flash && <span className="viewfinder__flash" aria-hidden="true" />}
 
+        {adding && !toast && (
+          <p className="viewfinder__note">
+            <PinIcon size={14} color="var(--accent)" withDot />Location stays the same
+          </p>
+        )}
+
         {toast && (
           <div className="toast" role="status">
             <span className="toast__icon" aria-hidden="true"><PinIcon size={15} color="#1A1A17" /></span>
@@ -104,10 +139,19 @@ export default function CameraScreen({ location, onOpenPlaces, placesCount = 0, 
       </div>
 
       <div className="cam__controls">
-        <button type="button" className="pin-btn" onClick={handlePin}
-          aria-label="Pin only: save this location without a photo">
-          <PinIcon size={26} color="#FFFFFF" withDot />
-        </button>
+        {adding ? (
+          <label className="photos-btn">
+            <input type="file" accept="image/*" className="sr-only" onChange={onFile}
+              aria-label="Choose a photo from your phone" />
+            <PhotosIcon size={24} color="#FFFFFF" />
+            <span aria-hidden="true">Photos</span>
+          </label>
+        ) : (
+          <button type="button" className="pin-btn" onClick={handlePin}
+            aria-label="Pin only: save this location without a photo">
+            <PinIcon size={26} color="#FFFFFF" withDot />
+          </button>
+        )}
 
         <button
           type="button"

@@ -149,6 +149,62 @@ p { margin: 0; }
 .toast__title { font-size: 15px; font-weight: 600; }
 .toast__body { margin-top: 1px; font-size: 13px; color: #55554F; }
 
+/* Adding a photo to a Pin only place */
+.cam__adding { margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.cam__adding-label { font-size: 13px; font-weight: 400; color: var(--muted); }
+.cam__adding-title {
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.icon-round {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  margin-left: 12px;
+  border: none;
+  border-radius: 50%;
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.viewfinder__note {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(28, 28, 28, 0.86);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--soft);
+  white-space: nowrap;
+}
+.photos-btn {
+  justify-self: start;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.photos-btn:active { background: var(--raised); }
+.photos-btn:focus-within { outline: 2px solid var(--text); outline-offset: 2px; }
+
 /* Main buttons sit low, within thumb reach */
 .cam__controls {
   width: 100%;
@@ -194,7 +250,7 @@ p { margin: 0; }
 .shutter:disabled { opacity: 0.4; cursor: default; }
 
 @media (prefers-reduced-motion: reduce) {
-  .viewfinder__flash, .toast { animation: none; }
+  .viewfinder__flash, .toast, .card-notice { animation: none; }
   .shutter__inner { transition: none; }
 }
 
@@ -525,6 +581,62 @@ p { margin: 0; }
   font-size: 15px;
   text-align: center;
 }
+
+/* Pin only place: the dashed card asks for a photo */
+.card-pin { position: relative; }
+.card-pin__add {
+  width: 88px;
+  height: 88px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.card-pin__add:active { background: var(--raised); }
+.card-pin__text { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 4px; }
+.card-pin__title { font-size: 18px; font-weight: 600; color: var(--text); }
+.card-pin__hint { font-size: 14px; line-height: 1.4; color: var(--muted); max-width: 190px; }
+.card-pin__details {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  min-height: 44px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.card-pin__details:active { color: var(--text); }
+
+/* "Photo added", sits on the bottom of the photo for a moment */
+.card-notice {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: notice-in 200ms ease-out;
+}
+@keyframes notice-in { from { opacity: 0; } }
 
 .card3d__back {
   container-type: inline-size;
