@@ -7,7 +7,8 @@ import { useGallery } from '../hooks/useGallery.js'
 import { haptic } from '../lib/haptics.js'
 import { areaText, mapsLink, shortDate, titleText } from '../lib/format.js'
 import { groupNames, placesLabel } from '../lib/groups.js'
-import { CameraIcon, PinIcon } from '../components/Icons.jsx'
+import { PhotosIcon, PinIcon } from '../components/Icons.jsx'
+import { photoFromFile } from '../lib/image.js'
 import GoogleButton from '../components/GoogleButton.jsx'
 import GroupPicker from '../components/GroupPicker.jsx'
 import { GOOGLE_CLIENT_ID } from '../config.js'
@@ -48,18 +49,24 @@ const BackIcon = () => (
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
 )
 
-// A Pin only place has no photo yet: its dashed card asks for one.
+// A Pin only place has no photo yet: its dashed card asks for one from the phone's photos.
 // Without handlers (the cards beside the current one) it is just the picture of that.
-function PinCard({ onAdd, onDetails }) {
-  const Btn = onAdd ? 'button' : 'span'
+function PinCard({ onPick, onDetails, busy }) {
+  const icon = <PhotosIcon size={32} color="#FFFFFF" />
   return (
     <div className="card-pin">
-      <Btn {...(onAdd ? { type: 'button', onClick: onAdd, 'aria-label': 'Add a photo' } : {})} className="card-pin__add">
-        <CameraIcon size={32} color="#FFFFFF" />
-      </Btn>
+      {onPick ? (
+        <label className={`card-pin__add${busy ? ' is-busy' : ''}`} onClick={onPick.guard}>
+          <input type="file" accept="image/*" className="sr-only" onChange={onPick.change}
+            aria-label="Add a photo from your phone" disabled={busy} />
+          {icon}
+        </label>
+      ) : (
+        <span className="card-pin__add">{icon}</span>
+      )}
       <div className="card-pin__text">
-        <p className="card-pin__title">Add a photo</p>
-        <p className="card-pin__hint">Take one now or pick one from your phone</p>
+        <p className="card-pin__title">{busy ? 'Adding…' : 'Add a photo'}</p>
+        <p className="card-pin__hint">Pick one from your phone</p>
       </div>
       {onDetails ? (
         <button type="button" className="card-pin__details" onClick={onDetails}>
@@ -77,7 +84,6 @@ function PinCard({ onAdd, onDetails }) {
 export default function PlacesScreen({
   places: allPlaces, groups, active, coords, account,
   onClose, onUpdate, onRemove, onCreateGroup, onRenameGroup, onRemoveGroup,
-  onAddPhoto, focus,
 }) {
   const urls = usePhotoUrls(allPlaces)
   const [sel, setSel] = useState(0)
@@ -121,18 +127,36 @@ export default function PlacesScreen({
   const newestId = allPlaces[0]?.id
   useEffect(() => { setGroupId(null); gallery.jump(0); setSel(0); setFlipped(false) }, [newestId])
 
-  // Just added a photo to a Pin only place: show that place, with a short "Photo added".
-  const [notice, setNotice] = useState(null) // place id showing the notice
-  useEffect(() => {
-    if (!focus) return
-    const i = allPlaces.findIndex((p) => p.id === focus.id)
-    if (i < 0) return
-    setGroupId(null); setFlipped(false); setMenu(null)
-    setSel(i); gallery.jump(i)
-    setNotice(focus.id)
-    const t = setTimeout(() => setNotice(null), 2200)
-    return () => clearTimeout(t)
-  }, [focus]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Adding a photo to a Pin only place: the phone's photo picker opens, the picked photo joins
+  // the place (same location, title, note and groups), and "Photo added" shows for a moment.
+  const [adding, setAdding] = useState(null) // place id while its photo is being prepared
+  const [notice, setNotice] = useState(null) // place id showing "Photo added"
+  const noticeTimer = useRef(null)
+  useEffect(() => () => clearTimeout(noticeTimer.current), [])
+
+  const pickFor = (id) => ({
+    // A drag on the deck that ends on the button is a swipe, not a tap.
+    guard: (e) => { if (gallery.takeClickBlock()) e.preventDefault() },
+    change: async (e) => {
+      const file = e.target.files?.[0]
+      e.target.value = '' // so picking the same photo again still counts
+      if (!file) return
+      setAdding(id)
+      try {
+        const photo = await photoFromFile(file)
+        if (!photo) return
+        await onUpdate(id, { kind: 'photo', photo, photoPath: null })
+        haptic('medium')
+        setNotice(id)
+        clearTimeout(noticeTimer.current)
+        noticeTimer.current = setTimeout(() => setNotice(null), 2200)
+      } catch {
+        // An odd file the phone can't open: the card simply stays as it was.
+      } finally {
+        setAdding(null)
+      }
+    },
+  })
 
   // A group deleted (here or on another phone) drops you back to All places.
   useEffect(() => { if (groupId && !group) { setGroupId(null); setSel(0) } }, [groupId, group])
@@ -415,8 +439,9 @@ export default function PlacesScreen({
                 <div className="card3d__face" inert={flipped ? true : undefined}>
                   {isPin ? (
                     <PinCard
-                      onAdd={() => { if (!gallery.takeClickBlock()) onAddPhoto?.(place) }}
+                      onPick={pickFor(place.id)}
                       onDetails={onCardClick}
+                      busy={adding === place.id}
                     />
                   ) : (
                     <button
